@@ -32,6 +32,8 @@ To use generated textures, clone `ljrseals-dev/procedural-material` alongside th
 - **Space:** melee strike
 - **E:** interact with the World Heart
 - **P / Pause:** pause
+- **K:** save journey to browser storage
+- **L:** restore saved journey
 - Touch controls appear on narrow screens.
 
 ## Included demo systems
@@ -45,7 +47,7 @@ To use generated textures, clone `ljrseals-dev/procedural-material` alongside th
 
 ## Scope
 
-This is a playable browser demo, not the Unrealistic Engine C++ integration described in the broader MARBLEBOUND engine roadmap. The current renderer uses albedo maps as repeating surface patterns; companion normal, roughness, height and AO maps are not yet used for physically based lighting. No engine integration, full campaign, audio system, persistence, or browser acceptance run is claimed by this repository seed.
+This is a playable browser demo, not the Unrealistic Engine C++ integration described in the broader MARBLEBOUND engine roadmap. The current renderer uses albedo maps as repeating surface patterns; companion normal, roughness, height and AO maps are not yet used for physically based lighting. A versioned browser-local save/load foundation is now included on the campaign development branch. The full campaign, audio system, Unrealistic Engine integration, and browser acceptance run are not yet complete or claimed.
 
 ## Validation status
 
