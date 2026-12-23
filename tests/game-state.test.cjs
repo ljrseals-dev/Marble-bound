@@ -33,10 +33,10 @@ function harness() {
   };
   const file = path.join(__dirname,'../game/marblebound/game.js');
   let source = fs.readFileSync(file,'utf8');
-  const expose = 'globalThis.__gameTest = { resetGame, saveGame, loadGame, validateSave, ' +
+  const expose = 'globalThis.__gameTest = { resetGame, saveGame, loadGame, continueGame, validateSave, ' +
     'state: () => ({ realm:currentRealm, unlocked:[...unlockedRealms], completed:[...completedRealms], ' +
     'relics:[...collectedRelics], score, hp:player.hp, x:player.x, y:player.y, ' +
-    'abilities:[...player.abilities], realmRelics:relics.map(r=>({id:r.id,got:r.got})) }), ' +
+    'abilities:[...player.abilities], won, realmRelics:relics.map(r=>({id:r.id,got:r.got})) }), ' +
     'setState:(realm,unlocked,completed,relics) => { currentRealm=realm; ' +
     'unlockedRealms=new Set(unlocked); completedRealms=new Set(completed); collectedRelics.clear(); ' +
     'relics.forEach(id=>collectedRelics.add(id)); score=collectedRelics.size; buildRealm(realm); }, ' +
@@ -93,4 +93,17 @@ test('corrupt save is rejected without replacing the active campaign', () => {
   assert.equal(after.realm,before.realm);
   assert.equal(JSON.stringify(after.relics.sort()),JSON.stringify(before.relics.sort()));
   assert.equal(after.hp,before.hp);
+});
+
+ 
+test('completed campaign reload restores the victory state', () => {
+  const {game}=harness();
+  game.setState(6,[0,1,2,3,4,5,6],[0,1,2,3,4,5,6],[0,1,2,3,4,5,6,7]);
+  game.setAbilities(['Root Step','Ember Dash','Frost Shield','Gear Break','Reflect','Vine Grasp','Matter Resonance']);
+  game.setPlayer(100,320,5);
+  assert.equal(game.saveGame(),true);
+  game.setState(0,[0],[],[]);
+  game.setAbilities([]);
+  game.continueGame();
+  assert.equal(game.state().won,true);
 });
