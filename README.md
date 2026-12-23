@@ -100,3 +100,10 @@ node --test tests/game-state.test.cjs
 ```
 
 These tests cover campaign state restoration and save validation. They do not replace a full browser playthrough; browser end-to-end validation remains a separate release gate.
+
+
+## Native C++ campaign
+
+The repository also contains the native C++ campaign implementation under `native/`, alongside the browser build under `game/marblebound/`. The native source includes the seven-realm campaign, eight relics, guardian progression, validated MBND3 save/load, terminal runner, and CPU-rendered PPM export.
+
+The native implementation uses the ECS, physics, and sprite modules from `ljrseals-dev/game-engine-docs`, pinned by the native CI workflow. See [native/README.md](native/README.md) for the reproducible build procedure and runtime limitations. The native runner is terminal-driven; a desktop window/GPU presentation backend and a full interactive campaign playthrough remain release gates.

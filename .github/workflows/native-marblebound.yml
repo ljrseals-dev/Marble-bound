@@ -1,0 +1,38 @@
+name: MARBLEBOUND native C++ campaign
+
+on:
+  push:
+    branches:
+      - "feat/**"
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  native-campaign:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MARBLEBOUND
+        uses: actions/checkout@v4
+      - name: Check out pinned Engine Workspace dependency
+        uses: actions/checkout@v4
+        with:
+          repository: ljrseals-dev/game-engine-docs
+          ref: 8c80bc7e9c814d16d0472199ad10bb3d7d7fb184
+          path: engine-workspace
+      - name: Verify dependency pin
+        run: test "$(git -C engine-workspace rev-parse HEAD)" = "8c80bc7e9c814d16d0472199ad10bb3d7d7fb184"
+      - name: Overlay repository-owned native game sources
+        run: |
+          cp native/game.hpp engine-workspace/games/marblebound/game.hpp
+          cp native/game.cpp engine-workspace/games/marblebound/game.cpp
+          cp native/CMakeLists.txt engine-workspace/games/marblebound/CMakeLists.txt
+          cp native/marblebound.cpp engine-workspace/samples/marblebound.cpp
+          cp native/test_marblebound.cpp engine-workspace/tests/test_marblebound.cpp
+      - name: Configure Debug build
+        run: cmake -S engine-workspace -B engine-workspace/build -DCMAKE_BUILD_TYPE=Debug -DENGINE_BUILD_TESTS=ON -DENGINE_BUILD_SAMPLES=ON
+      - name: Build native campaign and workspace
+        run: cmake --build engine-workspace/build --parallel 2
+      - name: Run CTest
+        run: ctest --test-dir engine-workspace/build --output-on-failure
