@@ -1,0 +1,146 @@
+name: MARBLEBOUND completed-game CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marblebound-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-state:
+    name: Browser campaign syntax and state tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check browser game syntax
+        run: node --check game/marblebound/game.js
+      - name: Run deterministic campaign tests
+        run: node --test tests/game-state.test.cjs
+
+  native-build:
+    name: Native C++ ${{ matrix.compiler }} / ${{ matrix.build_type }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Verify pinned engine dependency
+        shell: bash
+        run: |
+          expected="8c80bc7e9c814d16d0472199ad10bb3d7d7fb184"
+          actual="$(git -C vendor/game-engine-docs rev-parse HEAD)"
+          test "$actual" = "$expected"
+      - name: Install compiler and CMake
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build build-essential clang
+      - name: Overlay game-owned native sources into pinned Engine Workspace
+        run: |
+          cp native/game.hpp vendor/game-engine-docs/games/marblebound/game.hpp
+          cp native/game.cpp vendor/game-engine-docs/games/marblebound/game.cpp
+          cp native/CMakeLists.txt vendor/game-engine-docs/games/marblebound/CMakeLists.txt
+          cp native/marblebound.cpp vendor/game-engine-docs/samples/marblebound.cpp
+          cp native/test_marblebound.cpp vendor/game-engine-docs/tests/test_marblebound.cpp
+      - name: Configure
+        shell: bash
+        run: |
+          if [ "${{ matrix.compiler }}" = "clang" ]; then
+            export CC=clang CXX=clang++
+          else
+            export CC=gcc CXX=g++
+          fi
+          cmake -S vendor/game-engine-docs -B build/native -G Ninja \
+            -DCMAKE_BUILD_TYPE="${{ matrix.build_type }}" \
+            -DENGINE_BUILD_TESTS=ON -DENGINE_BUILD_SAMPLES=ON
+      - name: Build
+        run: cmake --build build/native --parallel 2
+      - name: Run CTest
+        run: ctest --test-dir build/native --output-on-failure
+      - name: Native executable smoke and PPM artifact
+        run: |
+          printf 'h\nq\n' | build/native/samples/marblebound
+          build/native/samples/marblebound --render build/native/marblebound-smoke.ppm
+          test -s build/native/marblebound-smoke.ppm
+          head -c 2 build/native/marblebound-smoke.ppm | grep -q P6
+      - name: Upload native render evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marblebound-native-${{ matrix.compiler }}-${{ matrix.build_type }}
+          path: build/native/marblebound-smoke.ppm
+          if-no-files-found: warn
+
+  native-sanitizers:
+    name: Native AddressSanitizer and UndefinedBehaviorSanitizer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Verify pinned engine dependency
+        run: test "$(git -C vendor/game-engine-docs rev-parse HEAD)" = "8c80bc7e9c814d16d0472199ad10bb3d7d7fb184"
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build g++
+      - name: Overlay game-owned native sources
+        run: |
+          cp native/game.hpp vendor/game-engine-docs/games/marblebound/game.hpp
+          cp native/game.cpp vendor/game-engine-docs/games/marblebound/game.cpp
+          cp native/CMakeLists.txt vendor/game-engine-docs/games/marblebound/CMakeLists.txt
+          cp native/marblebound.cpp vendor/game-engine-docs/samples/marblebound.cpp
+          cp native/test_marblebound.cpp vendor/game-engine-docs/tests/test_marblebound.cpp
+      - name: Configure sanitizers
+        run: >-
+          cmake -S vendor/game-engine-docs -B build/sanitizers -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DENGINE_ENABLE_ASAN=ON
+          -DENGINE_ENABLE_UBSAN=ON
+          -DENGINE_BUILD_TESTS=ON
+          -DENGINE_BUILD_SAMPLES=ON
+      - name: Build sanitizer configuration
+        run: cmake --build build/sanitizers --parallel 2
+      - name: Run sanitizer tests
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build/sanitizers --output-on-failure
+
+  source-and-dependency-audit:
+    name: Source and dependency integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Verify dependency pin and clean submodule state
+        run: |
+          test "$(git -C vendor/game-engine-docs rev-parse HEAD)" = "8c80bc7e9c814d16d0472199ad10bb3d7d7fb184"
+          test -z "$(git -C vendor/game-engine-docs status --porcelain)"
+      - name: Verify native game sources are present
+        run: |
+          test -s native/game.hpp
+          test -s native/game.cpp
+          test -s native/CMakeLists.txt
+          test -s native/marblebound.cpp
+          test -s native/test_marblebound.cpp
+      - name: Check dependency map and completion gates
+        run: |
+          grep -q "vendor/game-engine-docs" docs/ENGINE_DEPENDENCY_MAP.md
+          grep -q "MB-COMPLETE-08" docs/WORK_ORDER_COMPLETED_GAME.md
