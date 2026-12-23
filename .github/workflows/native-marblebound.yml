@@ -2,37 +2,48 @@ name: MARBLEBOUND native C++ campaign
 
 on:
   push:
-    branches:
-      - "feat/**"
-      - main
+    branches: ["feat/**", main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   native-campaign:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out MARBLEBOUND
-        uses: actions/checkout@v4
-      - name: Check out pinned Engine Workspace dependency
+      - name: Check out MARBLEBOUND with pinned engine submodule
         uses: actions/checkout@v4
         with:
-          repository: ljrseals-dev/game-engine-docs
-          ref: 8c80bc7e9c814d16d0472199ad10bb3d7d7fb184
-          path: engine-workspace
-      - name: Verify dependency pin
-        run: test "$(git -C engine-workspace rev-parse HEAD)" = "8c80bc7e9c814d16d0472199ad10bb3d7d7fb184"
+          submodules: recursive
+      - name: Verify engine dependency pin
+        run: test "$(git -C vendor/game-engine-docs rev-parse HEAD)" = "8c80bc7e9c814d16d0472199ad10bb3d7d7fb184"
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y cmake g++
       - name: Overlay repository-owned native game sources
         run: |
-          cp native/game.hpp engine-workspace/games/marblebound/game.hpp
-          cp native/game.cpp engine-workspace/games/marblebound/game.cpp
-          cp native/CMakeLists.txt engine-workspace/games/marblebound/CMakeLists.txt
-          cp native/marblebound.cpp engine-workspace/samples/marblebound.cpp
-          cp native/test_marblebound.cpp engine-workspace/tests/test_marblebound.cpp
+          cp native/game.hpp vendor/game-engine-docs/games/marblebound/game.hpp
+          cp native/game.cpp vendor/game-engine-docs/games/marblebound/game.cpp
+          cp native/CMakeLists.txt vendor/game-engine-docs/games/marblebound/CMakeLists.txt
+          cp native/marblebound.cpp vendor/game-engine-docs/samples/marblebound.cpp
+          cp native/test_marblebound.cpp vendor/game-engine-docs/tests/test_marblebound.cpp
       - name: Configure Debug build
-        run: cmake -S engine-workspace -B engine-workspace/build -DCMAKE_BUILD_TYPE=Debug -DENGINE_BUILD_TESTS=ON -DENGINE_BUILD_SAMPLES=ON
+        run: cmake -S vendor/game-engine-docs -B build/native -DCMAKE_BUILD_TYPE=Debug -DENGINE_BUILD_TESTS=ON -DENGINE_BUILD_SAMPLES=ON
       - name: Build native campaign and workspace
-        run: cmake --build engine-workspace/build --parallel 2
+        run: cmake --build build/native --parallel 2
       - name: Run CTest
-        run: ctest --test-dir engine-workspace/build --output-on-failure
+        run: ctest --test-dir build/native --output-on-failure
+      - name: Smoke-test native executable and PPM export
+        run: |
+          printf 'h\nq\n' | build/native/samples/marblebound
+          build/native/samples/marblebound --render build/native/marblebound-smoke.ppm
+          test -s build/native/marblebound-smoke.ppm
+          head -c 2 build/native/marblebound-smoke.ppm | grep -q P6
+      - name: Upload PPM smoke artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marblebound-native-ppm-smoke
+          path: build/native/marblebound-smoke.ppm
+          if-no-files-found: warn
