@@ -820,6 +820,7 @@ function resetGame() {
   mapPanel.classList.add("hidden");
   running = true;
   last = performance.now();
+  saveGame();
   toast("Mossbound Ruins — collect relics, defeat the Guardian");
 }
 
@@ -827,6 +828,11 @@ function continueGame() {
   if (!loadGame()) {
     toast("No save found — starting new game");
     resetGame();
+    return;
+  }
+  if (currentRealm === REALMS.length - 1 && completedRealms.has(currentRealm) &&
+      collectedRelics.size === RELIC_DEFS.length) {
+    endGame(true);
     return;
   }
   overlay.classList.add("hidden");
@@ -869,6 +875,8 @@ function validateSave(data) {
     (v) => Number.isInteger(v) && v >= 0 && v < REALMS.length
   );
   if (!validRealmSet(data.unlockedRealms) || !validRealmSet(data.completedRealms)) return false;
+  if (new Set(data.unlockedRealms).size !== data.unlockedRealms.length ||
+      new Set(data.completedRealms).size !== data.completedRealms.length) return false;
   if (!data.unlockedRealms.includes(0) || !data.unlockedRealms.includes(data.realm)) return false;
   if (!Array.isArray(data.relicIds) || data.relicIds.some(
     (id) => !Number.isInteger(id) || id < 0 || id >= RELIC_DEFS.length
@@ -877,9 +885,9 @@ function validateSave(data) {
   if (data.relicIds.some((id) => RELIC_DEFS[id].realm > data.realm)) return false;
   if (!Number.isInteger(data.hp) || data.hp < 1 || data.hp > player.maxHp) return false;
   if (data.maxHp !== player.maxHp) return false;
-  if (!Array.isArray(data.abilities) || data.abilities.some(
-    (ability) => typeof ability !== "string" || !REALMS.some((realm) => realm.ability === ability)
-  )) return false;
+  if (!Array.isArray(data.abilities) || new Set(data.abilities).size !== data.abilities.length) return false;
+  if (data.abilities.some((ability) => typeof ability !== "string" ||
+      !REALMS.some((realm, index) => realm.ability === ability && data.completedRealms.includes(index)))) return false;
   if (!data.player || !Number.isFinite(data.player.x) || !Number.isFinite(data.player.y)) return false;
   if (data.player.x < player.r || data.player.y < player.r ||
       data.player.x > W * T - player.r || data.player.y > H * T - player.r) return false;
