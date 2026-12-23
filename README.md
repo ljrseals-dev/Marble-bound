@@ -107,3 +107,18 @@ These tests cover campaign state restoration and save validation. They do not re
 The repository also contains the native C++ campaign implementation under `native/`, alongside the browser build under `game/marblebound/`. The native source includes the seven-realm campaign, eight relics, guardian progression, validated MBND3 save/load, terminal runner, and CPU-rendered PPM export.
 
 The native implementation uses the ECS, physics, and sprite modules from `ljrseals-dev/game-engine-docs`, pinned by the native CI workflow. See [native/README.md](native/README.md) for the reproducible build procedure and runtime limitations. The native runner is terminal-driven; a desktop window/GPU presentation backend and a full interactive campaign playthrough remain release gates.
+
+
+## Native engine dependency
+
+The native campaign depends on the Engine Workspace modules. That dependency is pinned as a Git submodule at vendor/game-engine-docs. Clone the repository recursively:
+
+```bash
+git clone --recurse-submodules https://github.com/ljrseals-dev/Marble-bound.git
+cd Marble-bound
+git submodule status --recursive
+```
+
+See [docs/ENGINE_DEPENDENCY_MAP.md](docs/ENGINE_DEPENDENCY_MAP.md) for the exact include/CMake dependency map and [docs/WORK_ORDER_COMPLETED_GAME.md](docs/WORK_ORDER_COMPLETED_GAME.md) for the staged full-game implementation and release acceptance contract.
+
+The current product is still a demonstration: the browser edition is a simplified campaign and the native edition is terminal/CPU-PPM. The complete graphical game, unique realm content, full asset pipeline, audio, full playthrough evidence, and release packaging remain work-order stages—not completed features.
