@@ -6,6 +6,7 @@ const families=["stone","wood","metal","ceramic","leather","fabric","snow","moss
 const textures={},patterns={};
 const status=document.getElementById("materialStatus"),overlay=document.getElementById("overlay");
 const toastEl=document.getElementById("toast");
+const SAVE_KEY="marblebound.save.v1";
 const hud={hearts:document.getElementById("hearts"),relics:document.getElementById("relics"),zone:document.getElementById("zone")};
 let running=false,paused=false,won=false,last=0,toastTimer=0,shake=0;
 const keys=new Set(),touchKeys=new Set();
@@ -123,9 +124,9 @@ function update(dt){
  player.attack=Math.max(0,player.attack-dt);player.invuln=Math.max(0,player.invuln-dt);
  for(const e of enemies)if(e.hp>0){const vx=player.x-e.x,vy=player.y-e.y,d=Math.hypot(vx,vy);
   if(d<260&&d>1){const speed=d<55?28:62;moveEntity(e,vx/d*speed*dt,vy/d*speed*dt,12)}
-  if(d<player.r+14&&player.invuln<=0){player.hp--;player.invuln=1.1;shake=.18;hudUpdate();toast("A realm warden struck you");if(player.hp<=0)endGame(false)}
+  if(d<player.r+14&&player.invuln<=0){player.hp--;player.invuln=1.1;shake=.18;hudUpdate();toast("A realm warden struck you");if(player.hp<=0)endGame(false);else saveGame(true)}
  }
- for(const r of relics)if(!r.got&&Math.hypot(player.x-r.x,player.y-r.y)<26){r.got=true;score++;hudUpdate();burst(r.x,r.y,"#d8f3a5");toast("Matter relic recovered · "+score+"/8")}
+ for(const r of relics)if(!r.got&&Math.hypot(player.x-r.x,player.y-r.y)<26){r.got=true;score++;hudUpdate();burst(r.x,r.y,"#d8f3a5");toast("Matter relic recovered · "+score+"/8");saveGame(true)}
  if(keys.has("Space")&&!keys.has("_spaceLock")){keys.add("_spaceLock");attack()}
  if(!keys.has("Space"))keys.delete("_spaceLock");
  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt} particles=particles.filter(p=>p.life>0);
@@ -133,18 +134,30 @@ function update(dt){
 function attack(){
  player.attack=.22;let hit=false;
  for(const e of enemies)if(e.hp>0){const vx=e.x-player.x,vy=e.y-player.y,d=Math.hypot(vx,vy),dot=(vx*player.face.x+vy*player.face.y)/(d||1);
- if(d<67&&dot>.05){e.hp--;burst(e.x,e.y,"#f5a17b");hit=true;if(e.hp<=0)score+=0}}
+ if(d<67&&dot>.05){e.hp--;burst(e.x,e.y,"#f5a17b");hit=true;if(e.hp<=0){score+=0;saveGame(true)}}}
  if(hit)toast("Strike connected");
 }
 function burst(x,y,color){for(let i=0;i<12;i++){const a=i*Math.PI/6,s=35+rand(i,x)*65;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.45,max:.45,color})}}
 function hudUpdate(){hud.hearts.textContent=Array.from({length:5},(_,i)=>i<player.hp?"♥":"·").join(" ");hud.relics.textContent=score+" / 8"}
 function toast(message){toastEl.textContent=message;toastEl.classList.add("show");toastTimer=2.3}
+function saveGame(silent=false){
+ const state={version:1,player:{x:player.x,y:player.y,hp:player.hp},relics:relics.map(r=>r.got),enemies:enemies.map(e=>e.hp)};
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));if(!silent)toast("Realm progress saved")}catch(error){if(!silent)toast("Save unavailable in this browser")}
+}
+function loadGame(){
+ let state;try{const raw=localStorage.getItem(SAVE_KEY);if(!raw){toast("No saved journey found");return}state=JSON.parse(raw)}catch(error){toast("Saved journey could not be read");return}
+ const valid=!!(state&&state.version===1&&state.player&&Number.isFinite(state.player.x)&&Number.isFinite(state.player.y)&&state.player.x>=player.r&&state.player.x<=worldW-player.r&&state.player.y>=player.r&&state.player.y<=worldH-player.r&&Number.isInteger(state.player.hp)&&state.player.hp>=1&&state.player.hp<=5&&Array.isArray(state.relics)&&state.relics.length===relics.length&&state.relics.every(v=>typeof v==="boolean")&&Array.isArray(state.enemies)&&state.enemies.length===enemies.length&&state.enemies.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i===3?3:2)));
+ if(!valid){toast("Saved journey is invalid or incompatible");return}
+ player.x=state.player.x;player.y=state.player.y;player.hp=state.player.hp;player.attack=0;player.invuln=0;
+ relics.forEach((r,i)=>r.got=state.relics[i]);enemies.forEach((e,i)=>e.hp=state.enemies[i]);
+ score=relics.filter(r=>r.got).length;won=false;paused=false;running=true;overlay.classList.add("hidden");hudUpdate();document.getElementById("pauseBtn").textContent="PAUSE";last=performance.now();toast("Journey restored · "+score+"/8 relics");
+}
 function interact(){const d=Math.hypot(player.x-29.5*T,player.y-11.5*T);if(d<90){if(score===8)endGame(true);else toast("The World Heart needs "+(8-score)+" more relics")}else toast("Nothing nearby answers")}
 function endGame(win){won=win;running=false;overlay.classList.remove("hidden");const card=overlay.querySelector(".title-card");card.innerHTML=win?'<div class="eyebrow">WORLD RESTORED</div><h2>MATTER<br><em>REMEMBERS.</em></h2><p>You recovered all eight relics and awakened the World Heart.</p><button id="startBtn" class="primary-btn">PLAY AGAIN</button><small>THE REALMS WILL BE WAITING</small>':'<div class="eyebrow">THE REALMS FALL SILENT</div><h2>TRY<br><em>AGAIN.</em></h2><p>Your journey ended before the World Heart could be restored.</p><button id="startBtn" class="primary-btn">RETRY THE REALMS</button><small>WASD / ARROWS TO MOVE · SPACE TO STRIKE</small>';document.getElementById("startBtn").addEventListener("click",resetGame)}
-function resetGame(){player.x=2.5*T;player.y=11.5*T;player.hp=5;player.attack=0;player.invuln=0;score=0;won=false;paused=false;particles=[];for(const r of relics)r.got=false;for(const e of enemies)e.hp=2;enemies[3].hp=3;buildWorld();hudUpdate();overlay.classList.add("hidden");running=true;last=performance.now()}
+function resetGame(){try{localStorage.removeItem(SAVE_KEY)}catch(error){}player.x=2.5*T;player.y=11.5*T;player.hp=5;player.attack=0;player.invuln=0;score=0;won=false;paused=false;particles=[];for(const r of relics)r.got=false;for(const e of enemies)e.hp=2;enemies[3].hp=3;buildWorld();hudUpdate();overlay.classList.add("hidden");running=true;last=performance.now()}
 function togglePause(){if(!running)return;paused=!paused;document.getElementById("pauseBtn").textContent=paused?"RESUME":"PAUSE"}
 function loop(now){const dt=Math.min(.04,(now-last)/1000||0);last=now;update(dt);draw();requestAnimationFrame(loop)}
-document.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==="KeyP"&&!e.repeat)togglePause();if(e.code==="KeyE"&&!e.repeat)interact()});
+document.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==="KeyP"&&!e.repeat)togglePause();if(e.code==="KeyE"&&!e.repeat)interact();if(e.code==="KeyK"&&!e.repeat)saveGame();if(e.code==="KeyL"&&!e.repeat)loadGame()});
 document.addEventListener("keyup",e=>keys.delete(e.code));
 document.querySelectorAll("[data-key]").forEach(b=>{const k=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();touchKeys.add(k);if(k==="Space")attack()});for(const ev of ["pointerup","pointercancel","pointerleave"])b.addEventListener(ev,()=>touchKeys.delete(k))});
 document.getElementById("pauseBtn").addEventListener("click",togglePause);
