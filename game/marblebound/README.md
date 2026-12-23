@@ -18,6 +18,8 @@ Open `http://localhost:8000/game/marblebound/`.
 - Space: melee strike
 - E: interact with the World Heart
 - P / Pause: pause
+- K: save the current journey in browser local storage
+- L: load the most recently saved journey
 - Touch controls appear on narrow screens
 
 ## Generated materials
@@ -34,4 +36,4 @@ The canvas path uses albedo maps as repeating surface patterns. Normal, roughnes
 
 ## Demo scope
 
-The current implementation is a single-world gameplay slice with movement, collision, enemy pursuit, melee combat, health, eight relic pickups and a World Heart objective. It is not yet the full multi-biome campaign or Unrealistic Engine integration.
+The current implementation is a single-world gameplay slice with movement, collision, enemy pursuit, melee combat, health, eight relic pickups, a World Heart objective, and versioned browser-local save/load. Press K to save and L to restore. Saves validate their version, player bounds, health, relic flags, and enemy state before applying. Starting a fresh run clears the prior local save. It is not yet the full multi-biome campaign or Unrealistic Engine integration.
