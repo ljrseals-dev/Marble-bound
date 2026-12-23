@@ -105,7 +105,9 @@ const RELIC_DEFS = [
 ];
 
 // ---- State ----
-const SAVE_KEY = "marblebound_demo_v1";
+const SAVE_KEY = "marblebound_campaign_v2";
+const SAVE_VERSION = 2;
+const collectedRelics = new Set();
 let running = false;
 let paused = false;
 let won = false;
@@ -223,7 +225,7 @@ function buildRealm(idx) {
       x: (tx + 0.5) * T,
       y: (ty + 0.5) * T,
       id: rid,
-      got: false,
+      got: collectedRelics.has(rid),
       phase: rid * 0.8,
     });
   });
@@ -337,6 +339,8 @@ function hurtPlayer(amount, fromX, fromY) {
   if (player.hp <= 0) {
     player.hp = 0;
     endGame(false);
+  } else {
+    saveGame();
   }
 }
 
@@ -390,9 +394,13 @@ function onBossDefeated() {
     unlockedRealms.add(currentRealm + 1);
   }
   hudUpdate();
-  // Final realm victory
-  if (currentRealm === REALMS.length - 1) {
+  saveGame();
+  // The final guardian is not enough by itself: all eight campaign relics
+  // are required to restore the World Heart.
+  if (currentRealm === REALMS.length - 1 && collectedRelics.size === RELIC_DEFS.length) {
     setTimeout(() => endGame(true), 1200);
+  } else if (currentRealm === REALMS.length - 1) {
+    toast("Guardian defeated. Recover all 8 relics to restore the World Heart.");
   }
 }
 
@@ -449,7 +457,9 @@ function update(dt) {
     if (r.got) continue;
     if (Math.hypot(r.x - player.x, r.y - player.y) < 22) {
       r.got = true;
-      score++;
+      collectedRelics.add(r.id);
+      score = collectedRelics.size;
+      saveGame();
       spawnParticles(r.x, r.y, "#fbbf24", 14);
       toast("Relic: " + RELIC_DEFS[r.id].name);
       hudUpdate();
@@ -463,7 +473,8 @@ function update(dt) {
       buildRealm(currentRealm);
       toast("Entered " + REALMS[currentRealm].name);
       hudUpdate();
-    } else if (currentRealm === REALMS.length - 1 && score >= 8) {
+      saveGame();
+    } else if (currentRealm === REALMS.length - 1 && collectedRelics.size === RELIC_DEFS.length && completedRealms.has(currentRealm)) {
       endGame(true);
     } else if (currentRealm === REALMS.length - 1) {
       toast("Need all 8 relics at the World Heart");
@@ -763,6 +774,7 @@ function draw() {
 function endGame(win) {
   won = win;
   running = false;
+  if (win) saveGame();
   overlay.classList.remove("hidden");
   const card = overlay.querySelector(".title-card");
   if (win) {
@@ -791,6 +803,7 @@ function endGame(win) {
 function resetGame() {
   player.hp = player.maxHp;
   player.abilities = new Set();
+  collectedRelics.clear();
   score = 0;
   currentRealm = 0;
   unlockedRealms = new Set([0]);
@@ -828,25 +841,56 @@ function continueGame() {
 // ---- Save / Load ----
 function saveGame() {
   const data = {
-    v: 1,
+    version: SAVE_VERSION,
     realm: currentRealm,
-    unlocked: [...unlockedRealms],
-    completed: [...completedRealms],
-    score,
+    unlockedRealms: [...unlockedRealms],
+    completedRealms: [...completedRealms],
+    relicIds: [...collectedRelics].sort((a, b) => a - b),
     hp: player.hp,
-    abilities: [...player.abilities],
-    // per-realm relic got flags would need more structure; simplify by score + completed
-    px: player.x,
-    py: player.y,
+    maxHp: player.maxHp,
+    abilities: [...player.abilities].sort(),
+    player: { x: player.x, y: player.y },
+    savedAt: Date.now(),
   };
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     toast("Game saved");
     return true;
   } catch (e) {
-    toast("Save failed");
+    toast("Save failed — browser storage unavailable");
     return false;
   }
+}
+
+function validateSave(data) {
+  if (!data || data.version !== SAVE_VERSION) return false;
+  if (!Number.isInteger(data.realm) || data.realm < 0 || data.realm >= REALMS.length) return false;
+  const validRealmSet = (values) => Array.isArray(values) && values.every(
+    (v) => Number.isInteger(v) && v >= 0 && v < REALMS.length
+  );
+  if (!validRealmSet(data.unlockedRealms) || !validRealmSet(data.completedRealms)) return false;
+  if (!data.unlockedRealms.includes(0) || !data.unlockedRealms.includes(data.realm)) return false;
+  if (!Array.isArray(data.relicIds) || data.relicIds.some(
+    (id) => !Number.isInteger(id) || id < 0 || id >= RELIC_DEFS.length
+  )) return false;
+  if (new Set(data.relicIds).size !== data.relicIds.length) return false;
+  if (data.relicIds.some((id) => RELIC_DEFS[id].realm > data.realm)) return false;
+  if (!Number.isInteger(data.hp) || data.hp < 1 || data.hp > player.maxHp) return false;
+  if (data.maxHp !== player.maxHp) return false;
+  if (!Array.isArray(data.abilities) || data.abilities.some(
+    (ability) => typeof ability !== "string" || !REALMS.some((realm) => realm.ability === ability)
+  )) return false;
+  if (!data.player || !Number.isFinite(data.player.x) || !Number.isFinite(data.player.y)) return false;
+  if (data.player.x < player.r || data.player.y < player.r ||
+      data.player.x > W * T - player.r || data.player.y > H * T - player.r) return false;
+  if (data.completedRealms.some((realm) => !data.unlockedRealms.includes(realm))) return false;
+  for (const realm of data.completedRealms) {
+    if (realm + 1 < REALMS.length && !data.unlockedRealms.includes(realm + 1)) return false;
+  }
+  for (const realm of data.unlockedRealms) {
+    if (realm > 0 && !data.completedRealms.includes(realm - 1)) return false;
+  }
+  return true;
 }
 
 function loadGame() {
@@ -854,26 +898,29 @@ function loadGame() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
     const data = JSON.parse(raw);
-    if (!data || data.v !== 1) return false;
-    currentRealm = data.realm | 0;
-    unlockedRealms = new Set(data.unlocked || [0]);
-    completedRealms = new Set(data.completed || []);
-    score = data.score | 0;
-    player.hp = Math.max(1, data.hp | 0);
-    player.abilities = new Set(data.abilities || []);
+    if (!validateSave(data)) {
+      toast("Save is invalid or from an unsupported version");
+      return false;
+    }
+    currentRealm = data.realm;
+    unlockedRealms = new Set(data.unlockedRealms);
+    completedRealms = new Set(data.completedRealms);
+    collectedRelics.clear();
+    for (const id of data.relicIds) collectedRelics.add(id);
+    score = collectedRelics.size;
+    player.hp = data.hp;
+    player.abilities = new Set(data.abilities);
     buildRealm(currentRealm);
-    // restore position if sane
-    if (data.px > 0 && data.py > 0) {
-      player.x = data.px;
-      player.y = data.py;
+    player.x = data.player.x;
+    player.y = data.player.y;
+    if (blocked(player.x, player.y, player.r)) {
+      player.x = 2.5 * T;
+      player.y = (H / 2) * T;
     }
-    // mark relics got approximately by score (demo simplification)
-    let left = score;
-    for (const r of relics) {
-      if (left > 0) { r.got = true; left--; }
-    }
+    hudUpdate();
     return true;
   } catch (e) {
+    toast("Save could not be loaded");
     return false;
   }
 }
@@ -883,13 +930,10 @@ function showInventory() {
   const el = document.getElementById("invContent");
   let html = "";
   for (const def of RELIC_DEFS) {
-    const got = score > def.id; // approximate for demo
-    // better: check if any relic with that id was collected — we track score only
-    const collected = [...completedRealms].some(ri => REALMS[ri].relicIds.includes(def.id)) ||
-      (currentRealm === def.realm && relics.some(r => r.id === def.id && r.got));
-    html += `<div class="item ${collected || got ? "got" : ""}">
+    const collected = collectedRelics.has(def.id);
+    html += `<div class="item ${collected ? "got" : ""}">
       <span>${def.name} <small>(${REALMS[def.realm].name})</small></span>
-      <span class="tag">${collected || got ? "COLLECTED" : "MISSING"}</span>
+      <span class="tag">${collected ? "COLLECTED" : "MISSING"}</span>
     </div>`;
   }
   html += `<div class="item" style="margin-top:10px"><span>Abilities</span><span class="tag">${[...player.abilities].join(", ") || "None"}</span></div>`;
@@ -958,6 +1002,11 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
   keys.add(e.code);
   if (e.code === "KeyP" && !e.repeat) togglePause();
+  if (e.code === "KeyK" && !e.repeat) saveGame();
+  if (e.code === "KeyL" && !e.repeat) {
+    if (loadGame()) toast("Save loaded");
+    else toast("No valid save found");
+  }
   if (e.code === "KeyE" && !e.repeat) interact();
   if (e.code === "KeyI" && !e.repeat) {
     if (invPanel.classList.contains("hidden")) showInventory();
