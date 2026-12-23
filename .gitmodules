@@ -1,0 +1,3 @@
+[submodule "vendor/game-engine-docs"]
+	path = vendor/game-engine-docs
+	url = https://github.com/ljrseals-dev/game-engine-docs.git
