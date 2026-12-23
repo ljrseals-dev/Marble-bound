@@ -1,0 +1,70 @@
+name: MARBLEBOUND release acceptance (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Exact game commit SHA to validate
+        required: true
+        type: string
+      playthrough_evidence:
+        description: URL or artifact reference for a recorded seven-realm playthrough and test report
+        required: true
+        type: string
+      confirm_full_playthrough:
+        description: Confirm a human tester completed all seven realms and all eight relics on this exact candidate
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha }}
+          submodules: recursive
+      - name: Ensure requested SHA is checked out
+        run: test "$(git rev-parse HEAD)" = "${{ inputs.candidate_sha }}"
+      - name: Verify engine submodule pin
+        run: test "$(git -C vendor/game-engine-docs rev-parse HEAD)" = "8c80bc7e9c814d16d0472199ad10bb3d7d7fb184"
+      - name: Require human playthrough attestation
+        if: ${{ inputs.confirm_full_playthrough != true }}
+        run: |
+          echo "A full seven-realm playthrough was not attested."
+          exit 1
+      - name: Record supplied playthrough evidence reference
+        env:
+          EVIDENCE_REFERENCE: ${{ inputs.playthrough_evidence }}
+        run: |
+          test -n "$EVIDENCE_REFERENCE"
+          echo "Evidence reference supplied: $EVIDENCE_REFERENCE"
+          echo "This workflow records the reference; reviewers must inspect the evidence."
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Browser validation
+        run: |
+          node --check game/marblebound/game.js
+          node --test tests/game-state.test.cjs
+      - name: Native dependency and build acceptance
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++
+          cp native/game.hpp vendor/game-engine-docs/games/marblebound/game.hpp
+          cp native/game.cpp vendor/game-engine-docs/games/marblebound/game.cpp
+          cp native/CMakeLists.txt vendor/game-engine-docs/games/marblebound/CMakeLists.txt
+          cp native/marblebound.cpp vendor/game-engine-docs/samples/marblebound.cpp
+          cp native/test_marblebound.cpp vendor/game-engine-docs/tests/test_marblebound.cpp
+          cmake -S vendor/game-engine-docs -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DENGINE_BUILD_TESTS=ON -DENGINE_BUILD_SAMPLES=ON
+          cmake --build build/release --parallel 2
+          ctest --test-dir build/release --output-on-failure
+      - name: Acceptance boundary
+        run: |
+          echo "Automated candidate checks passed."
+          echo "Human playthrough evidence is externally supplied and must be reviewed."
+          echo "This workflow does not by itself prove graphical runtime or clean-machine installation."
