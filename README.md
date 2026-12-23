@@ -14,7 +14,9 @@ This is **not** a complete commercial seven-realm release. It demonstrates core 
 - **Ability unlocks** when a realm boss is defeated
 - **Realm progression**: defeat boss → gate opens → next realm unlocks
 - **Inventory & world map** panels
-- **Save / Continue** via `localStorage`
+- **Validated save / Continue** with versioned `localStorage` data and exact relic IDs
+- Autosave after relic pickup, damage, boss defeat, realm transition, and campaign victory
+- Manual save (`K`) and load (`L`) controls
 - **Title, pause, victory/defeat** screens
 - **Keyboard + touch** controls
 - **Canvas 2D** renderer with camera follow
@@ -26,8 +28,8 @@ This is **not** a complete commercial seven-realm release. It demonstrates core 
 - Boss AI is basic phase logic, not fully telegraphed multi-stage fights
 - Material pipeline uses color fallbacks (no generated albedo atlases shipped)
 - No audio
-- No automated test suite or performance harness
-- Save schema is minimal
+- Browser end-to-end playthrough and performance harness are not yet available
+- Audio and advanced puzzle/hazard design remain unimplemented
 - Not a polished release candidate
 
 ## How to play
@@ -53,6 +55,8 @@ Or simply open `game/marblebound/index.html` in a modern browser (some browsers 
 | E | Interact / examine |
 | P | Pause |
 | I | Inventory |
+| K | Save game |
+| L | Load game |
 | Touch buttons | Same on mobile |
 
 ### Goal
@@ -86,3 +90,13 @@ The original MARBLES-MATH / procedural-material generator remains authoritative.
 ## Provenance
 
 Seeded from the public Marble-bound demo structure. Expanded for demonstration purposes only.
+
+## Tests
+
+Run the deterministic game-state and persistence tests with Node.js:
+
+```bash
+node --test tests/game-state.test.cjs
+```
+
+These tests cover campaign state restoration and save validation. They do not replace a full browser playthrough; browser end-to-end validation remains a separate release gate.

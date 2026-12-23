@@ -1,0 +1,25 @@
+name: MARBLEBOUND game tests
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  game-state:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check game JavaScript syntax
+        run: node --check game/marblebound/game.js
+      - name: Run campaign state and persistence tests
+        run: node --test tests/game-state.test.cjs
