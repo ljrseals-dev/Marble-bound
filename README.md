@@ -1,52 +1,88 @@
-# MARBLEBOUND — Realms of Matter
+# MARBLEBOUND — Demonstration Build
 
-A browser-playable 2D action-adventure demo driven by the eight procedural material families from **MARBLES-MATH**.
+A **playable multi-area demonstration** expanded from the original single-room browser demo.
 
-**Live entry point:** open this repository's GitHub Pages URL after Pages is enabled, or serve the repository locally as described below.
+This is **not** a complete commercial seven-realm release. It demonstrates core systems moving toward the full campaign design.
 
-## Source and provenance
+## What this demo includes
 
-This demo is seeded from the MARBLEBOUND implementation proposed in:
+- **7 connected realms** (simplified maps, shared layout template, distinct themes)
+- **Player**: move, melee attack, dash, health, invulnerability frames
+- **Enemies**: melee chasers + ranged shooters (more in later realms)
+- **Boss** per realm with simple multi-phase behavior
+- **8 relics** distributed across realms
+- **Ability unlocks** when a realm boss is defeated
+- **Realm progression**: defeat boss → gate opens → next realm unlocks
+- **Inventory & world map** panels
+- **Save / Continue** via `localStorage`
+- **Title, pause, victory/defeat** screens
+- **Keyboard + touch** controls
+- **Canvas 2D** renderer with camera follow
 
-- Source repository: [ljrseals-dev/procedural-material](https://github.com/ljrseals-dev/procedural-material)
-- Source PR: [#2 — Add MARBLEBOUND 2D procedural-material game simulation](https://github.com/ljrseals-dev/procedural-material/pull/2)
-- Source commit: `eacce8ded55f27f616b9bef92fc3e9806fababce`
+## What is still simplified / missing vs. the full vision
 
-The source PR remains independent; this repository contains a demo copy and its own asset build entry point. The material generator remains authoritative in `procedural-material`; this repository does not duplicate its implementation.
+- Maps are small and template-based (not unique hand-authored levels)
+- No full puzzle design, secret rooms, or environmental hazards per biome
+- Boss AI is basic phase logic, not fully telegraphed multi-stage fights
+- Material pipeline uses color fallbacks (no generated albedo atlases shipped)
+- No audio
+- No automated test suite or performance harness
+- Save schema is minimal
+- Not a polished release candidate
 
-## Play locally
+## How to play
 
-From the repository root:
+### Option A — open locally
 
 ```bash
-python -m http.server 8000
+cd game/marblebound
+# any static server, e.g.
+python -m http.server 8080
+# then open http://localhost:8080
 ```
 
-Open [http://localhost:8000/](http://localhost:8000/).
+Or simply open `game/marblebound/index.html` in a modern browser (some browsers restrict modules/localStorage from `file://`; a tiny server is preferred).
 
-To use generated textures, clone `ljrseals-dev/procedural-material` alongside this repository and run the material export command in that project. See [the material pipeline guide](docs/MATERIAL_PIPELINE.md). Without generated files, the game runs with deterministic fallback palettes.
+### Controls
 
-## Controls
+| Input | Action |
+|-------|--------|
+| WASD / Arrows | Move |
+| Space | Melee attack |
+| Shift | Dash |
+| E | Interact / examine |
+| P | Pause |
+| I | Inventory |
+| Touch buttons | Same on mobile |
 
-- **WASD / arrow keys:** move
-- **Space:** melee strike
-- **E:** interact with the World Heart
-- **P / Pause:** pause
-- Touch controls appear on narrow screens.
+### Goal
 
-## Included demo systems
+1. Start in **Mossbound Ruins**
+2. Collect local relics, fight enemies
+3. Defeat the **Guardian** → gate opens, ability unlocks, next realm unlocks
+4. Proceed through all seven realms
+5. Collect all **8 relics** and finish at the **World Heart**
 
-- Canvas-based top-down world with camera tracking.
-- Eight named material families and generated-albedo loading.
-- Deterministic terrain layout and fallback palette.
-- Player movement, collision, enemy pursuit, melee strikes and health.
-- Eight relic pickups and a World Heart end objective.
-- HUD, pause, restart, touch controls and responsive layout.
+## Project layout
 
-## Scope
+```
+Marblebound-demo/
+  README.md
+  LICENSE
+  docs/
+    MATERIAL_PIPELINE.md
+    DEMO_SCOPE.md
+  game/marblebound/
+    index.html
+    style.css
+    game.js          # self-contained demonstration
+    assets/          # reserved for material textures
+```
 
-This is a playable browser demo, not the Unrealistic Engine C++ integration described in the broader MARBLEBOUND engine roadmap. The current renderer uses albedo maps as repeating surface patterns; companion normal, roughness, height and AO maps are not yet used for physically based lighting. No engine integration, full campaign, audio system, persistence, or browser acceptance run is claimed by this repository seed.
+## Material note
 
-## Validation status
+The original MARBLES-MATH / procedural-material generator remains authoritative. This demo uses deterministic **fallback color palettes** per realm so it runs offline without generated PNGs. See `docs/MATERIAL_PIPELINE.md`.
 
-The initial repository seed has not yet been browser-playtested here. Build/export and browser tests must be run and recorded before describing this demo as validated.
+## Provenance
+
+Seeded from the public Marble-bound demo structure. Expanded for demonstration purposes only.

@@ -1,43 +1,95 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <meta name="theme-color" content="#10151b">
-  <meta name="description" content="MARBLEBOUND — a procedural-material 2D adventure demo.">
-  <title>MARBLEBOUND — Realms of Matter</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>MARBLEBOUND — Demonstration Build</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="shell">
-    <header class="topbar">
-      <div><div class="eyebrow">MARBLES-MATH · PROCEDURAL WORLD SIMULATION</div><h1>MARBLEBOUND <span>Realms of Matter</span></h1></div>
-      <div class="top-actions"><span id="materialStatus" class="status">LOADING MATERIALS</span><button id="pauseBtn" class="ui-btn">PAUSE</button></div>
-    </header>
-    <section class="game-frame">
-      <canvas id="game" width="960" height="600" aria-label="MARBLEBOUND 2D adventure game"></canvas>
-      <div class="hud">
-        <div class="hud-card"><div class="hud-label">VITALITY</div><div id="hearts" class="hearts">♥ ♥ ♥ ♥ ♥</div></div>
-        <div class="hud-card"><div class="hud-label">RELICS</div><div id="relics" class="hud-value">0 / 8</div></div>
-        <div class="hud-card zone-card"><div class="hud-label">CURRENT REALM</div><div id="zone" class="hud-value">Mossbound Ruins</div></div>
-        <div class="hud-card"><div class="hud-label">WORLD SEED</div><div class="hud-value">410 · FIXED</div></div>
+  <div id="app">
+    <header id="topBar">
+      <div class="brand">MARBLEBOUND</div>
+      <div id="hud">
+        <span id="hearts" title="Health">♥♥♥♥♥</span>
+        <span id="relics" title="Relics">0 / 8</span>
+        <span id="zone" title="Current realm">Mossbound Ruins</span>
+        <span id="ability" title="Ability">—</span>
       </div>
+      <button id="pauseBtn" type="button">PAUSE</button>
+    </header>
+
+    <main id="stage">
+      <canvas id="game" width="960" height="540" aria-label="MARBLEBOUND game canvas"></canvas>
+
+      <!-- Title / end overlay -->
       <div id="overlay" class="overlay">
-        <div class="title-card"><div class="eyebrow">A PROCEDURAL MATERIAL ADVENTURE</div><h2>THE REALMS ARE<br><em>WAKING.</em></h2>
-          <p>Recover eight matter relics. Cross the old realms. Restore the heart of the world.</p>
-          <button id="startBtn" class="primary-btn">ENTER THE REALMS</button>
-          <small>WASD / ARROWS TO MOVE · SPACE TO STRIKE · E TO INTERACT</small>
+        <div class="title-card">
+          <div class="eyebrow">REALMS OF MATTER</div>
+          <h1>MARBLE<br><em>BOUND</em></h1>
+          <p>A demonstration build — explore connected realms, collect relics, defeat guardians, and restore the World Heart.</p>
+          <div class="btn-row">
+            <button id="startBtn" class="primary-btn">NEW GAME</button>
+            <button id="continueBtn" class="secondary-btn">CONTINUE</button>
+          </div>
+          <small>WASD / ARROWS move · SPACE attack · SHIFT dash · E interact · P pause · I inventory</small>
         </div>
       </div>
-      <div id="toast" class="toast" role="status" aria-live="polite"></div>
-    </section>
-    <footer class="controls">
-      <div><b>MOVE</b> WASD / ARROWS</div><div><b>STRIKE</b> SPACE</div><div><b>INTERACT</b> E</div><div><b>PAUSE</b> P</div>
-      <div class="mobile-pad"><button data-key="ArrowUp" aria-label="Move up">▲</button><button data-key="ArrowLeft" aria-label="Move left">◀</button><button data-key="ArrowDown" aria-label="Move down">▼</button><button data-key="ArrowRight" aria-label="Move right">▶</button><button data-key="Space" aria-label="Strike">✦</button></div>
+
+      <!-- Pause menu -->
+      <div id="pauseMenu" class="overlay hidden">
+        <div class="menu-card">
+          <h2>PAUSED</h2>
+          <button id="resumeBtn" class="primary-btn">RESUME</button>
+          <button id="invBtn" class="secondary-btn">INVENTORY</button>
+          <button id="mapBtn" class="secondary-btn">WORLD MAP</button>
+          <button id="saveBtn" class="secondary-btn">SAVE</button>
+          <button id="titleBtn" class="secondary-btn">TITLE SCREEN</button>
+        </div>
+      </div>
+
+      <!-- Inventory panel -->
+      <div id="invPanel" class="overlay hidden">
+        <div class="menu-card wide">
+          <h2>INVENTORY & RELICS</h2>
+          <div id="invContent"></div>
+          <button id="closeInvBtn" class="primary-btn">CLOSE</button>
+        </div>
+      </div>
+
+      <!-- World map panel -->
+      <div id="mapPanel" class="overlay hidden">
+        <div class="menu-card wide">
+          <h2>WORLD MAP</h2>
+          <div id="mapContent"></div>
+          <button id="closeMapBtn" class="primary-btn">CLOSE</button>
+        </div>
+      </div>
+
+      <div id="toast"></div>
+    </main>
+
+    <div id="touchControls" class="touch">
+      <div class="dpad">
+        <button data-key="ArrowUp" type="button">▲</button>
+        <div class="mid">
+          <button data-key="ArrowLeft" type="button">◀</button>
+          <button data-key="ArrowRight" type="button">▶</button>
+        </div>
+        <button data-key="ArrowDown" type="button">▼</button>
+      </div>
+      <div class="actions">
+        <button data-key="ShiftLeft" type="button">DASH</button>
+        <button data-key="Space" type="button">ATK</button>
+        <button data-key="KeyE" type="button">USE</button>
+      </div>
+    </div>
+
+    <footer id="statusBar">
+      <span id="materialStatus">Materials: fallback palettes</span>
+      <span id="fps">—</span>
     </footer>
-    <section class="material-strip"><div><b>LIVE MATERIAL SET</b><span>Eight deterministic material families generated by MARBLES-MATH</span></div><div id="swatches" class="swatches"></div></section>
-    <p class="footnote">Demo build · Canvas 2D · Generated albedo maps when available · deterministic fallback surfaces otherwise</p>
-  </main>
+  </div>
   <script src="game.js"></script>
 </body>
 </html>
